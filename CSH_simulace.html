@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Finanční Srovnání Projektů (ČSH)</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: #0d1117; font-family: 'Courier New', monospace; color: #e6edf3; min-height: 100vh; display: flex; justify-content: center; align-items: flex-start; padding: 32px 16px; }
+.dash { background: #0d1117; border: 1px solid #21262d; border-radius: 16px; padding: 28px; width: 100%; max-width: 820px; }
+.top-bar { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 6px; flex-wrap: wrap; gap: 12px; }
+.title { font-size: 18px; font-weight: 700; color: #e6edf3; letter-spacing: -0.3px; }
+.subtitle { font-size: 11px; color: #7d8590; margin-top: 4px; }
+.kpi-row { display: flex; gap: 20px; flex-wrap: wrap; }
+.kpi { text-align: right; }
+.kpi-label { font-size: 10px; color: #7d8590; letter-spacing: 0.5px; text-transform: uppercase; }
+.kpi-val { font-size: 17px; font-weight: 700; color: #3fb950; margin-top: 2px; }
+.kpi-val.winner { color: #f0b429; }
+.chart-area { position: relative; height: 260px; margin: 20px 0 12px; }
+.table-wrap { background: #161b22; border-radius: 10px; padding: 12px 16px; margin-bottom: 18px; }
+.tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
+.tbl th { color: #7d8590; font-weight: 500; padding: 5px 10px; text-align: right; border-bottom: 1px solid #21262d; }
+.tbl th:first-child { text-align: left; }
+.tbl td { padding: 6px 10px; text-align: right; border-bottom: 1px solid #21262d; color: #c9d1d9; }
+.tbl td:first-child { text-align: left; color: #7d8590; }
+.tbl tr:last-child td { border-bottom: none; }
+.tbl .a { color: #58a6ff; }
+.tbl .b { color: #3fb950; }
+.controls { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 32px; background: #161b22; border-radius: 10px; padding: 18px 20px; }
+.ctrl-row { display: flex; align-items: center; gap: 10px; }
+.ctrl-label { font-size: 12px; color: #7d8590; flex: 1; white-space: nowrap; }
+.ctrl-row input[type=range] { flex: 1.6; accent-color: #3fb950; cursor: pointer; }
+.ctrl-val { font-size: 12px; font-weight: 700; color: #f0b429; background: #21262d; border: 1px solid #30363d; border-radius: 5px; padding: 3px 8px; min-width: 70px; text-align: right; }
+.reset-btn { margin-top: 14px; width: 100%; background: #21262d; border: 1px solid #30363d; color: #c9d1d9; border-radius: 8px; padding: 11px; font-size: 13px; cursor: pointer; font-family: inherit; letter-spacing: 0.3px; }
+.reset-btn:hover { background: #30363d; }
+@media (max-width: 560px) { .controls { grid-template-columns: 1fr; } .kpi-row { gap: 12px; } }
+</style>
+</head>
+<body>
+<div class="dash">
+  <div class="top-bar">
+    <div>
+      <div class="title">Finanční Srovnání Projektů (ČSH)</div>
+      <div class="subtitle">Simulace aktualizována.</div>
+    </div>
+    <div class="kpi-row">
+      <div class="kpi"><div class="kpi-label">NPV Projekt A</div><div class="kpi-val" id="npv-a">—</div></div>
+      <div class="kpi"><div class="kpi-label">NPV Projekt B</div><div class="kpi-val" id="npv-b">—</div></div>
+      <div class="kpi"><div class="kpi-label">Vítězný projekt</div><div class="kpi-val winner" id="winner">—</div></div>
+    </div>
+  </div>
+
+  <div class="chart-area">
+    <canvas id="barChart" role="img" aria-label="Sloupcový graf NPV projektů A a B">NPV srovnání projektů.</canvas>
+  </div>
+
+  <div class="table-wrap">
+    <table class="tbl">
+      <thead><tr><th>Rok</th><th>Disk. Faktor</th><th class="a">Proj. A (Disk. CF)</th><th class="b">Proj. B (Disk. CF)</th></tr></thead>
+      <tbody id="tbl-body"></tbody>
+    </table>
+  </div>
+
+  <div class="controls">
+    <div class="ctrl-row"><span class="ctrl-label">Diskontní sazba (%)</span><input type="range" id="s-rate" min="1" max="20" step="1" value="8"><span class="ctrl-val" id="v-rate">8 %</span></div>
+    <div class="ctrl-row"><span class="ctrl-label">Životnost (roky)</span><input type="range" id="s-life" min="1" max="10" step="1" value="5"><span class="ctrl-val" id="v-life">5 let</span></div>
+    <div class="ctrl-row"><span class="ctrl-label">Proj. A: Investice (Kč)</span><input type="range" id="s-ainv" min="500000" max="10000000" step="100000" value="2000000"><span class="ctrl-val" id="v-ainv">2 000 000</span></div>
+    <div class="ctrl-row"><span class="ctrl-label">Proj. A: Roční CF (Kč)</span><input type="range" id="s-acf" min="100000" max="5000000" step="50000" value="600000"><span class="ctrl-val" id="v-acf">600 000</span></div>
+    <div class="ctrl-row"><span class="ctrl-label">Proj. B: Investice (Kč)</span><input type="range" id="s-binv" min="500000" max="10000000" step="100000" value="3500000"><span class="ctrl-val" id="v-binv">3 500 000</span></div>
+    <div class="ctrl-row"><span class="ctrl-label">Proj. B: Roční CF (Kč)</span><input type="range" id="s-bcf" min="100000" max="5000000" step="50000" value="1890000"><span class="ctrl-val" id="v-bcf">1 890 000</span></div>
+  </div>
+  <button class="reset-btn" onclick="resetAll()">Resetovat simulaci</button>
+</div>
+
+<script>
+const defaults = {rate:8,life:5,ainv:2000000,acf:600000,binv:3500000,bcf:1890000};
+const ids = ['rate','life','ainv','acf','binv','bcf'];
+function fmt(n){return Math.round(n).toLocaleString('cs-CZ')+' Kč';}
+function fmtShort(n){if(Math.abs(n)>=1e6)return (n/1e6).toFixed(2)+'M Kč';return Math.round(n).toLocaleString('cs-CZ')+' Kč';}
+function get(id){return parseFloat(document.getElementById('s-'+id).value);}
+function calc(){
+  const rate=get('rate')/100,life=get('life'),ainv=get('ainv'),acf=get('acf'),binv=get('binv'),bcf=get('bcf');
+  let npvA=-ainv,npvB=-binv;
+  const rows=[];
+  for(let y=1;y<=Math.min(life,10);y++){
+    const df=1/Math.pow(1+rate,y);
+    rows.push({y,df,dcfA:acf*df,dcfB:bcf*df});
+    npvA+=acf*df; npvB+=bcf*df;
+  }
+  return{npvA,npvB,rows};
+}
+let chart;
+function initChart(){
+  chart=new Chart(document.getElementById('barChart').getContext('2d'),{
+    type:'bar',
+    data:{labels:['Projekt A (Automatizace)','Projekt B (Vegan řada)'],datasets:[{data:[0,0],backgroundColor:['#58a6ff','#3fb950'],borderRadius:8,borderSkipped:false}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>' '+Math.round(c.raw).toLocaleString('cs-CZ')+' Kč'}}},
+    scales:{x:{ticks:{color:'#7d8590',font:{size:12}},grid:{color:'#21262d'}},y:{ticks:{color:'#7d8590',font:{size:11},callback:v=>fmtShort(v)},grid:{color:'#21262d'}}}}
+  });
+}
+function updateAll(){
+  const{npvA,npvB,rows}=calc();
+  document.getElementById('npv-a').textContent=fmt(npvA);
+  document.getElementById('npv-b').textContent=fmt(npvB);
+  document.getElementById('winner').textContent=npvA>npvB?'Projekt A':'Projekt B';
+  chart.data.datasets[0].data=[npvA,npvB];
+  const mn=Math.min(npvA,npvB,0);
+  chart.options.scales.y.min=mn<0?mn*1.1:0;
+  chart.update('none');
+  document.getElementById('tbl-body').innerHTML=rows.map(r=>`<tr><td>${r.y}</td><td>${r.df.toFixed(3)}</td><td class="a">${fmt(r.dcfA)}</td><td class="b">${fmt(r.dcfB)}</td></tr>`).join('');
+  ids.forEach(id=>{
+    const v=get(id);
+    let label=id==='rate'?v+' %':id==='life'?v+' let':Math.round(v).toLocaleString('cs-CZ');
+    document.getElementById('v-'+id).textContent=label;
+  });
+}
+function resetAll(){ids.forEach(id=>document.getElementById('s-'+id).value=defaults[id]);updateAll();}
+ids.forEach(id=>document.getElementById('s-'+id).addEventListener('input',updateAll));
+initChart();updateAll();
+</script>
+</body>
+</html>
